@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Travel Planner for Students</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f0f4f8;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            max-width: 800px;
+            width: 100%;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            font-weight: bold;
+            display: block;
+            margin-bottom: 5px;
+            color: #34495e;
+        }
+
+        input,
+        select,
+        button {
+            width: 100%;
+            padding: 12px;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+
+        button {
+            background-color: #3b82f6;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            margin-top: 10px;
+            transition: background 0.3s;
+        }
+
+        button:hover {
+            background-color: #2563eb;
+        }
+
+        #map {
+            height: 400px;
+            width: 100%;
+            margin-top: 25px;
+            border-radius: 8px;
+            display: none;
+            z-index: 1;
+        }
+
+        .itinerary {
+            margin-top: 25px;
+        }
+
+        .day {
+            background: #f8fafc;
+            margin-bottom: 15px;
+            padding: 20px;
+            border-radius: 8px;
+            border-left: 5px solid #3b82f6;
+        }
+
+        .day h3 {
+            margin-top: 0;
+            color: #1e293b;
+        }
+
+        .place {
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .place:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+
+        .cost {
+            font-weight: bold;
+            color: #10b981;
+            display: inline-block;
+            margin-top: 5px;
+        }
+
+        #loading {
+            text-align: center;
+            display: none;
+            margin-top: 15px;
+            font-weight: bold;
+            color: #64748b;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h1>🎒 AI Travel Planner</h1>
+
+        <div class="form-group">
+            <label for="destination">Where do you want to go?</label>
+            <input type="text" id="destination" placeholder="e.g., Tokyo, Jaipur, Berlin" required>
+        </div>
+        <div class="form-group">
+            <label for="budget">Student Budget Tier</label>
+            <select id="budget">
+                <option value="Shoestring (Hostels, street food, walking)">Shoestring (Backpacker)</option>
+                <option value="Standard Student (Budget hotels, public transit)">Standard Student</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="days">Duration (Days)</label>
+            <input type="number" id="days" min="1" max="7" value="3" required>
+        </div>
+        <div class="form-group">
+            <label for="interests">What are your interests?</label>
+            <input type="text" id="interests" placeholder="e.g., Architecture, Local Food, Museums" required>
+        </div>
+
+        <button onclick="generatePlan()">Build My Itinerary</button>
+        <div id="loading">Consulting the AI... Mapping the best spots... 🌍</div>
+
+        <div id="map"></div>
+
+        <div id="itinerary-container" class="itinerary"></div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        let map;
+        let markers = [];
+
+        async function generatePlan() {
+            const destination = document.getElementById('destination').value;
+            const budget = document.getElementById('budget').value;
+            const days = document.getElementById('days').value;
+            const interests = document.getElementById('interests').value;
+
+            if (!destination || !interests) return alert("Please fill in all fields!");
+
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('itinerary-container').innerHTML = '';
+
+            try {
+                // Call our Python Backend
+                const response = await fetch('http://localhost:5000/generate-itinerary', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ destination, budget, days, interests })
+                });
+
+                const data = await response.json();
+                if (data.error) throw new Error(data.error);
+
+                displayItinerary(data);
+                plotOnMap(data);
+            } catch (error) {
+                alert("Error generating itinerary: " + error.message);
+            } finally {
+                document.getElementById('loading').style.display = 'none';
+            }
+        }
+
+        function displayItinerary(data) {
+            const container = document.getElementById('itinerary-container');
+            let html = `<h2>Your Trip to ${data.destination}</h2>`;
+
+            data.itinerary.forEach(day => {
+                html += `<div class="day"><h3>Day ${day.day}</h3>`;
+                day.places.forEach(place => {
+                    html += `
+                    <div class="place">
+                        <strong>${place.name}</strong><br>
+                        ${place.description}<br>
+                        <span class="cost">Estimated Cost: ${place.estimated_cost}</span>
+                    </div>
+                `;
+                });
+                html += `</div>`;
+            });
+            container.innerHTML = html;
+        }
+
+        function plotOnMap(data) {
+            document.getElementById('map').style.display = 'block';
+
+            // Initialize map if it doesn't exist
+            if (!map) {
+                map = L.map('map').setView([0, 0], 2);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors'
+                }).addTo(map);
+            }
+
+            // Clear previous markers
+            markers.forEach(m => map.removeLayer(m));
+            markers = [];
+            const bounds = [];
+
+            // Plot new markers from AI coordinates
+            data.itinerary.forEach(day => {
+                day.places.forEach(place => {
+                    if (place.lat && place.lng) {
+                        const marker = L.marker([place.lat, place.lng])
+                            .bindPopup(`<b>${place.name}</b><br>Day ${day.day}`)
+                            .addTo(map);
+                        markers.push(marker);
+                        bounds.push([place.lat, place.lng]);
+                    }
+                });
+            });
+
+            // Auto-zoom the map to fit all markers
+            if (bounds.length > 0) {
+                map.fitBounds(bounds, { padding: [30, 30] });
+            }
+        }
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Travel Planner for Students</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <style>
+        /* 1. Dynamic Background & Global Font */
+        body {
+            font-family: 'Poppins', sans-serif;
+            margin: 0;
+            padding: 40px 20px;
+            background: url('https://images.unsplash.com/photo-1488085061387-422e29b40080?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80') no-repeat center center fixed;
+            background-size: cover;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* 2. Glassmorphism Container */
+        .container {
+            max-width: 850px;
+            width: 100%;
+            /* Semi-transparent white background */
+            background: rgba(255, 255, 255, 0.85);
+            /* Blur effect for the glass look */
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            /* Entry Animation */
+            animation: fadeIn 1s ease-out;
+        }
+
+        h1 {
+            text-align: center;
+            color: #1e293b;
+            font-weight: 700;
+            margin-bottom: 30px;
+            font-size: 2.2em;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            font-weight: 600;
+            display: block;
+            margin-bottom: 8px;
+            color: #334155;
+            font-size: 0.95em;
+        }
+
+        input,
+        select {
+            width: 100%;
+            padding: 14px;
+            border-radius: 10px;
+            border: 2px solid #e2e8f0;
+            box-sizing: border-box;
+            font-size: 16px;
+            font-family: 'Poppins', sans-serif;
+            transition: border-color 0.3s;
+        }
+
+        input:focus,
+        select:focus {
+            outline: none;
+            border-color: #3b82f6;
+        }
+
+        /* 3. Button Hover Animations */
+        button {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            margin-top: 15px;
+            padding: 16px;
+            border-radius: 10px;
+            font-size: 1.1em;
+            width: 100%;
+            transition: transform 0.2s, box-shadow 0.2s;
+            font-family: 'Poppins', sans-serif;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(59, 130, 246, 0.3);
+        }
+
+        button:active {
+            transform: translateY(1px);
+        }
+
+        /* 4. Custom Animated Loading Spinner */
+        #loading {
+            text-align: center;
+            display: none;
+            margin-top: 25px;
+            font-weight: 600;
+            color: #3b82f6;
+            font-size: 1.1em;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(59, 130, 246, 0.2);
+            border-radius: 50%;
+            border-top-color: #3b82f6;
+            animation: spin 1s ease-in-out infinite;
+            margin-bottom: 10px;
+        }
+
+        /* 5. Map and Itinerary Styling */
+        #map {
+            height: 450px;
+            width: 100%;
+            margin-top: 35px;
+            border-radius: 15px;
+            display: none;
+            z-index: 1;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .itinerary {
+            margin-top: 35px;
+        }
+
+        .day {
+            background: white;
+            margin-bottom: 20px;
+            padding: 25px;
+            border-radius: 15px;
+            border-left: 6px solid #3b82f6;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            /* Slide up animation for new results */
+            animation: slideUp 0.6s ease-out;
+        }
+
+        .day h3 {
+            margin-top: 0;
+            color: #1e293b;
+            font-size: 1.4em;
+            border-bottom: 2px solid #f1f5f9;
+            padding-bottom: 10px;
+        }
+
+        .place {
+            margin-bottom: 20px;
+            padding-bottom: 20px;
+            border-bottom: 1px dashed #cbd5e1;
+        }
+
+        .place:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+
+        .place-name {
+            font-size: 1.1em;
+            color: #0f172a;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .cost {
+            font-weight: 700;
+            color: #10b981;
+            display: inline-block;
+            margin-top: 8px;
+            background: #d1fae5;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 0.9em;
+        }
+
+        /* Keyframes for Animations */
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: scale(0.95);
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h1>✈️ AI Student Travel Planner</h1>
+
+        <div class="form-group">
+            <label for="destination">Where is your dream destination?</label>
+            <input type="text" id="destination" placeholder="e.g., Tokyo, Jaipur, Berlin" required>
+        </div>
+        <div class="form-group">
+            <label for="budget">Select your Budget Tier</label>
+            <select id="budget">
+                <option value="Shoestring (Hostels, street food, walking)">Shoestring (Backpacker / Ultra-cheap)
+                </option>
+                <option value="Standard Student (Budget hotels, public transit)">Standard Student (Affordable)</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="days">How many days?</label>
+            <input type="number" id="days" min="1" max="7" value="3" required>
+        </div>
+        <div class="form-group">
+            <label for="interests">What are your main interests?</label>
+            <input type="text" id="interests" placeholder="e.g., Architecture, Local Food, Hidden Gems" required>
+        </div>
+
+        <button onclick="generatePlan()">✨ Generate My AI Itinerary</button>
+
+        <div id="loading">
+            <div class="spinner"></div><br>
+            Consulting the AI & Mapping the best spots... 🌍
+        </div>
+
+        <div id="map"></div>
+
+        <div id="itinerary-container" class="itinerary"></div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        let map;
+        let markers = [];
+
+        async function generatePlan() {
+            const destination = document.getElementById('destination').value;
+            const budget = document.getElementById('budget').value;
+            const days = document.getElementById('days').value;
+            const interests = document.getElementById('interests').value;
+
+            if (!destination || !interests) return alert("Please fill in your destination and interests!");
+
+            // Show loading spinner, hide map and previous results
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('map').style.display = 'none';
+            document.getElementById('itinerary-container').innerHTML = '';
+
+            try {
+                const response = await fetch('http://localhost:5000/generate-itinerary', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ destination, budget, days, interests })
+                });
+
+                const data = await response.json();
+                if (data.error) throw new Error(data.error);
+
+                displayItinerary(data);
+                plotOnMap(data);
+            } catch (error) {
+                alert("Error generating itinerary. Make sure your Python server is running! Details: " + error.message);
+            } finally {
+                document.getElementById('loading').style.display = 'none';
+            }
+        }
+
+        function displayItinerary(data) {
+            const container = document.getElementById('itinerary-container');
+            let html = `<h2 style="text-align: center; color: #1e293b; margin-bottom: 25px;">Your Personalized Trip to ${data.destination}</h2>`;
+
+            data.itinerary.forEach(day => {
+                html += `<div class="day"><h3>Day ${day.day}</h3>`;
+                day.places.forEach(place => {
+                    html += `
+                    <div class="place">
+                        <div class="place-name">${place.name}</div>
+                        <div>${place.description}</div>
+                        <span class="cost">💰 Est. Cost: ${place.estimated_cost}</span>
+                    </div>
+                `;
+                });
+                html += `</div>`;
+            });
+            container.innerHTML = html;
+        }
+
+        function plotOnMap(data) {
+            document.getElementById('map').style.display = 'block';
+
+            if (!map) {
+                map = L.map('map').setView([0, 0], 2);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors'
+                }).addTo(map);
+            }
+
+            markers.forEach(m => map.removeLayer(m));
+            markers = [];
+            const bounds = [];
+
+            data.itinerary.forEach(day => {
+                day.places.forEach(place => {
+                    if (place.lat && place.lng) {
+                        // Added a custom hover text for the pins
+                        const marker = L.marker([place.lat, place.lng])
+                            .bindPopup(`<b>${place.name}</b><br>Day ${day.day}`)
+                            .addTo(map);
+                        markers.push(marker);
+                        bounds.push([place.lat, place.lng]);
+                    }
+                });
+            });
+
+            if (bounds.length > 0) {
+                map.fitBounds(bounds, { padding: [40, 40] });
+            }
+        }
+    </script>
+</body>
+
+</html>

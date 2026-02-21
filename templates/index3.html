@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Travel Planner for Students</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <style>
+        /* 1. Body Styling (Removed static image) */
+        body {
+            font-family: 'Poppins', sans-serif;
+            margin: 0;
+            padding: 40px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #1e293b;
+            /* Fallback color before video loads */
+        }
+
+        /* 2. Fullscreen Video Background Styling */
+        #bg-video {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            object-fit: cover;
+            /* Ensures the video covers the screen without stretching */
+            z-index: -1;
+            /* Pushes the video strictly behind everything else */
+            opacity: 0.8;
+            /* Dims the video slightly so your UI pops */
+        }
+
+        /* 3. Glassmorphism Container */
+        .container {
+            max-width: 850px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            animation: fadeIn 1s ease-out;
+            position: relative;
+            /* Ensures it sits above the video */
+            z-index: 1;
+        }
+
+        h1 {
+            text-align: center;
+            color: #1e293b;
+            font-weight: 700;
+            margin-bottom: 30px;
+            font-size: 2.2em;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            font-weight: 600;
+            display: block;
+            margin-bottom: 8px;
+            color: #334155;
+        }
+
+        input,
+        select {
+            width: 100%;
+            padding: 14px;
+            border-radius: 10px;
+            border: 2px solid #e2e8f0;
+            box-sizing: border-box;
+            font-size: 16px;
+            font-family: 'Poppins', sans-serif;
+            background: rgba(255, 255, 255, 0.9);
+            transition: border-color 0.3s;
+        }
+
+        input:focus,
+        select:focus {
+            outline: none;
+            border-color: #3b82f6;
+        }
+
+        /* Standard Button Hover */
+        button {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: 700;
+            margin-top: 15px;
+            padding: 16px;
+            border-radius: 10px;
+            font-size: 1.1em;
+            width: 100%;
+            transition: all 0.3s ease;
+            font-family: 'Poppins', sans-serif;
+            box-shadow: 0 5px 15px rgba(59, 130, 246, 0.3);
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(59, 130, 246, 0.4);
+        }
+
+        /* 4. The 3D Spinning Earth Animation */
+        #loading {
+            text-align: center;
+            display: none;
+            margin-top: 30px;
+            font-weight: 600;
+            color: #1e293b;
+        }
+
+        .earth3d {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto 15px auto;
+            border-radius: 50%;
+            background: url('https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/Solarsystemscope_texture_2k_earth_daymap.jpg/1024px-Solarsystemscope_texture_2k_earth_daymap.jpg');
+            background-size: 200%;
+            box-shadow: inset -15px -15px 25px rgba(0, 0, 0, 0.6), inset 10px 10px 20px rgba(255, 255, 255, 0.4), 0 10px 20px rgba(0, 0, 0, 0.2);
+            animation: spinEarth 4s linear infinite;
+        }
+
+        #map {
+            height: 450px;
+            width: 100%;
+            margin-top: 35px;
+            border-radius: 15px;
+            display: none;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+
+        .itinerary {
+            margin-top: 35px;
+        }
+
+        .day {
+            background: rgba(255, 255, 255, 0.95);
+            margin-bottom: 20px;
+            padding: 25px;
+            border-radius: 15px;
+            border-left: 6px solid #3b82f6;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            animation: slideUp 0.6s ease-out;
+            transition: transform 0.2s ease;
+        }
+
+        .day:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .day h3 {
+            margin-top: 0;
+            color: #1e293b;
+            font-size: 1.4em;
+            border-bottom: 2px solid #f1f5f9;
+            padding-bottom: 10px;
+        }
+
+        .place {
+            margin-bottom: 20px;
+            padding-bottom: 20px;
+            border-bottom: 1px dashed #cbd5e1;
+        }
+
+        .place:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+
+        .place-name {
+            font-size: 1.1em;
+            color: #0f172a;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .cost {
+            font-weight: 700;
+            color: #10b981;
+            display: inline-block;
+            margin-top: 8px;
+            background: #d1fae5;
+            padding: 4px 10px;
+            border-radius: 6px;
+        }
+
+        /* Keyframes */
+        @keyframes spinEarth {
+            0% {
+                background-position: 0 0;
+            }
+
+            100% {
+                background-position: 200% 0;
+            }
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <video autoplay loop muted playsinline id="bg-video">
+        <source src="{{ url_for('static', filename='rp.mp4') }}" type="video/mp4">
+        Your browser does not support the video tag.
+    </video>
+
+    <div class="container">
+        <h1>✈️ AI Student Travel Planner</h1>
+
+        <div class="form-group">
+            <label for="destination">Where is your dream destination?</label>
+            <input type="text" id="destination" placeholder="e.g., Tokyo, Jaipur, Berlin" required>
+        </div>
+        <div class="form-group">
+            <label for="budget">Select your Budget Tier</label>
+            <select id="budget">
+                <option value="Shoestring (Hostels, street food, walking)">Shoestring (Backpacker / Ultra-cheap)
+                </option>
+                <option value="Standard Student (Budget hotels, public transit)">Standard Student (Affordable)</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="days">How many days?</label>
+            <input type="number" id="days" min="1" max="7" value="3" required>
+        </div>
+        <div class="form-group">
+            <label for="interests">What are your main interests?</label>
+            <input type="text" id="interests" placeholder="e.g., Architecture, Local Food, Hidden Gems" required>
+        </div>
+
+        <button onclick="generatePlan()">✨ Generate My AI Itinerary</button>
+
+        <div id="loading">
+            <div class="earth3d"></div>
+            Consulting the AI & Mapping the world... 🛰️
+        </div>
+
+        <div id="map"></div>
+
+        <div id="itinerary-container" class="itinerary"></div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        let map;
+        let markers = [];
+
+        async function generatePlan() {
+            const destination = document.getElementById('destination').value;
+            const budget = document.getElementById('budget').value;
+            const days = document.getElementById('days').value;
+            const interests = document.getElementById('interests').value;
+
+            if (!destination || !interests) return alert("Please fill in your destination and interests!");
+
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('map').style.display = 'none';
+            document.getElementById('itinerary-container').innerHTML = '';
+
+            try {
+                const response = await fetch('http://localhost:5000/generate-itinerary', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ destination, budget, days, interests })
+                });
+
+                const data = await response.json();
+                if (data.error) throw new Error(data.error);
+
+                displayItinerary(data);
+                plotOnMap(data);
+            } catch (error) {
+                alert("Error generating itinerary. Make sure your Python server is running! Details: " + error.message);
+            } finally {
+                document.getElementById('loading').style.display = 'none';
+            }
+        }
+
+        function displayItinerary(data) {
+            const container = document.getElementById('itinerary-container');
+            let html = `<h2 style="text-align: center; color: #1e293b; margin-bottom: 25px;">Your Personalized Trip to ${data.destination}</h2>`;
+
+            data.itinerary.forEach(day => {
+                html += `<div class="day"><h3>Day ${day.day}</h3>`;
+                day.places.forEach(place => {
+                    html += `
+                    <div class="place">
+                        <div class="place-name">${place.name}</div>
+                        <div>${place.description}</div>
+                        <span class="cost">💰 Est. Cost: ${place.estimated_cost}</span>
+                    </div>
+                `;
+                });
+                html += `</div>`;
+            });
+            container.innerHTML = html;
+        }
+
+        function plotOnMap(data) {
+            document.getElementById('map').style.display = 'block';
+
+            if (!map) {
+                map = L.map('map').setView([0, 0], 2);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors'
+                }).addTo(map);
+            }
+
+            markers.forEach(m => map.removeLayer(m));
+            markers = [];
+            const bounds = [];
+
+            data.itinerary.forEach(day => {
+                day.places.forEach(place => {
+                    if (place.lat && place.lng) {
+                        const marker = L.marker([place.lat, place.lng])
+                            .bindPopup(`<b>${place.name}</b><br>Day ${day.day}`)
+                            .addTo(map);
+                        markers.push(marker);
+                        bounds.push([place.lat, place.lng]);
+                    }
+                });
+            });
+
+            if (bounds.length > 0) {
+                map.fitBounds(bounds, { padding: [40, 40] });
+                setTimeout(() => { map.invalidateSize(); }, 400);
+            }
+        }
+    </script>
+</body>
+
+</html>
