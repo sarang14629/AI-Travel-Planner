@@ -1,13 +1,3 @@
-Awww nice 😄 let’s make your project look **professional + cute + eye-catching** on GitHub 💙✨
-
-You can copy this into a file named:
-
-```
-README.md
-```
-
----
-
 # 🌍✨ AI Student Travel Planner ✈️
 
 > Smart trips. Small budget. Big memories. 🎒💸
