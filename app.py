@@ -17,13 +17,13 @@ if not GEMINI_API_KEY:
 
 genai.configure(api_key=GEMINI_API_KEY)
 
-# ✅ Home route (VERY IMPORTANT)
+#  Home route (VERY IMPORTANT)
 @app.route("/")
 def home():
     return render_template("index3.html")
 
 
-# ✅ Itinerary API Route
+# Itinerary API Route
 @app.route("/generate-itinerary", methods=["POST"])
 def generate_itinerary():
     try:
@@ -69,7 +69,7 @@ Return ONLY a valid JSON object with this exact structure:
 
         model = genai.GenerativeModel("gemini-2.5-flash")
 
-        # ✅ Force JSON output
+        # Force JSON output
         response = model.generate_content(
             prompt,
             generation_config={
